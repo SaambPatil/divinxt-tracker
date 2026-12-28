@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage — {{ season.name|default:"DIVINXT 2.0" }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+<nav class="navbar navbar-dark bg-dark px-3 mb-4">
+    <a class="navbar-brand fw-bold" href="/">{{ season.name }} — Manage</a>
+    <div>
+        <a href="/" class="btn btn-outline-light btn-sm me-2">Leaderboard</a>
+        <a href="/score-entry/" class="btn btn-success btn-sm">Enter Scores</a>
+    </div>
+</nav>
+
+<div class="container pb-5">
+    {% for message in messages %}
+        <div class="alert alert-{{ message.tags }} alert-dismissible fade show">{{ message }}</div>
+    {% endfor %}
+
+    <!-- Tabs -->
+    <ul class="nav nav-pills mb-4">
+        <li class="nav-item">
+            <a class="nav-link {% if active_tab == 'teams' %}active{% endif %}" href="?tab=teams">Teams & Members</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if active_tab == 'rules' %}active{% endif %}" href="?tab=rules">Scoring Rules</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if active_tab == 'sabhas' %}active{% endif %}" href="?tab=sabhas">Sabhas</a>
+        </li>
+    </ul>
+
+    <!-- TAB 1: TEAMS & MEMBERS -->
+    {% if active_tab == 'teams' %}
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-dark text-white fw-semibold">Teams (Rename or Add)</div>
+        <div class="card-body">
+            <div class="row g-2 mb-3">
+                {% for team in teams %}
+                <div class="col-md-3">
+                    <form method="post" class="input-group input-group-sm">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="rename_team">
+                        <input type="hidden" name="tab" value="teams">
+                        <input type="hidden" name="team_id" value="{{ team.id }}">
+                        <input type="text" name="name" class="form-control" value="{{ team.name }}" required>
+                        <button class="btn btn-outline-primary" type="submit">Save</button>
+                    </form>
+                </div>
+                {% endfor %}
+            </div>
+            <form method="post" class="row g-2 align-items-center border-top pt-3">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add_team">
+                <input type="hidden" name="tab" value="teams">
+                <div class="col-auto"><input type="text" name="name" class="form-control form-control-sm" placeholder="New team name" required></div>
+                <div class="col-auto"><button class="btn btn-primary btn-sm" type="submit">+ Add Team</button></div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-primary text-white fw-semibold">Add New Member</div>
+        <div class="card-body">
+            <form method="post" class="row g-2">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add_member">
+                <input type="hidden" name="tab" value="teams">
+                <div class="col-md-4"><input type="text" name="name" class="form-control" placeholder="Full Name" required></div>
+                <div class="col-md-3">
+                    <select name="team_id" class="form-select">
+                        {% for team in teams %}
+                            <option value="{{ team.id }}">{{ team.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <select name="role" class="form-select">
+                        {% for val, label in role_choices %}
+                            <option value="{{ val }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2"><button class="btn btn-success w-100" type="submit">+ Add</button></div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-white fw-semibold">All Members</div>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Name</th>
+                        <th>Team</th>
+                        <th>Role</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for m in members %}
+                    <tr class="{% if not m.is_active %}table-secondary text-muted{% endif %}">
+                        <form method="post">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="update_member">
+                            <input type="hidden" name="tab" value="teams">
+                            <input type="hidden" name="member_id" value="{{ m.id }}">
+                            <td><input type="text" name="name" class="form-control form-control-sm" value="{{ m.name }}"></td>
+                            <td>
+                                <select name="team_id" class="form-select form-select-sm">
+                                    {% for team in teams %}
+                                        <option value="{{ team.id }}" {% if team.id == m.team_id %}selected{% endif %}>{{ team.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </td>
+                            <td>
+                                <select name="role" class="form-select form-select-sm">
+                                    {% for val, label in role_choices %}
+                                        <option value="{{ val }}" {% if val == m.role %}selected{% endif %}>{{ label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </td>
+                            <td>
+                                {% if m.is_active %}<span class="badge bg-success">Active</span>
+                                {% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <button class="btn btn-outline-primary btn-sm" type="submit">Save</button>
+                        </form>
+                                <form method="post" class="d-inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="toggle_member">
+                                    <input type="hidden" name="tab" value="teams">
+                                    <input type="hidden" name="member_id" value="{{ m.id }}">
+                                    <button class="btn btn-sm {% if m.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}" type="submit">
+                                        {% if m.is_active %}Remove{% else %}Restore{% endif %}
+                                    </button>
+                                </form>
+                            </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- TAB 2: SCORING RULES -->
+    {% if active_tab == 'rules' %}
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-primary text-white fw-semibold">Add New Scoring Rule</div>
+        <div class="card-body">
+            <form method="post" class="row g-2">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add_rule">
+                <input type="hidden" name="tab" value="rules">
+                <div class="col-md-5"><input type="text" name="name" class="form-control" placeholder="e.g. Brought New Yuvak" required></div>
+                <div class="col-md-3"><input type="number" name="points" class="form-control" placeholder="Points (e.g. 100 or -50)" required></div>
+                <div class="col-md-2"><input type="number" name="order" class="form-control" value="10" placeholder="Order"></div>
+                <div class="col-md-2"><button class="btn btn-success w-100" type="submit">+ Add</button></div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-white fw-semibold">Existing Rules (Changes only affect future saved Sabhas)</div>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Rule Name</th>
+                        <th style="width: 120px;">Points</th>
+                        <th style="width: 100px;">Order</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in rules %}
+                    <tr class="{% if not r.is_active %}table-secondary text-muted{% endif %}">
+                        <form method="post">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="update_rule">
+                            <input type="hidden" name="tab" value="rules">
+                            <input type="hidden" name="rule_id" value="{{ r.id }}">
+                            <td><input type="text" name="name" class="form-control form-control-sm" value="{{ r.name }}"></td>
+                            <td><input type="number" name="points" class="form-control form-control-sm" value="{{ r.points }}"></td>
+                            <td><input type="number" name="order" class="form-control form-control-sm" value="{{ r.order }}"></td>
+                            <td>
+                                {% if r.is_active %}<span class="badge bg-success">Active</span>
+                                {% else %}<span class="badge bg-secondary">Off</span>{% endif %}
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <button class="btn btn-outline-primary btn-sm" type="submit">Save</button>
+                        </form>
+                                <form method="post" class="d-inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="toggle_rule">
+                                    <input type="hidden" name="tab" value="rules">
+                                    <input type="hidden" name="rule_id" value="{{ r.id }}">
+                                    <button class="btn btn-sm {% if r.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}" type="submit">
+                                        {% if r.is_active %}Disable{% else %}Enable{% endif %}
+                                    </button>
+                                </form>
+                            </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- TAB 3: SABHAS -->
+    {% if active_tab == 'sabhas' %}
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-primary text-white fw-semibold">Add New Sabha</div>
+        <div class="card-body">
+            <form method="post" class="row g-2">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add_sabha">
+                <input type="hidden" name="tab" value="sabhas">
+                <div class="col-md-2"><input type="number" name="week_number" class="form-control" value="{{ next_week }}" required></div>
+                <div class="col-md-3"><input type="date" name="date" class="form-control" required></div>
+                <div class="col-md-5"><input type="text" name="title" class="form-control" placeholder="Optional Title / Game Name"></div>
+                <div class="col-md-2"><button class="btn btn-success w-100" type="submit">+ Add</button></div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-white fw-semibold">All Sabhas</div>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Sabha</th>
+                        <th>Date</th>
+                        <th>Title</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in sabhas %}
+                    <tr>
+                        <td class="fw-semibold">Sabha {{ s.week_number }}</td>
+                        <form method="post">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="update_sabha">
+                            <input type="hidden" name="tab" value="sabhas">
+                            <input type="hidden" name="sabha_id" value="{{ s.id }}">
+                            <td><input type="date" name="date" class="form-control form-control-sm" value="{{ s.date|date:'Y-m-d' }}"></td>
+                            <td><input type="text" name="title" class="form-control form-control-sm" value="{{ s.title }}"></td>
+                            <td>
+                                {% if s.is_locked %}<span class="badge bg-danger">Locked</span>
+                                {% else %}<span class="badge bg-success">Open</span>{% endif %}
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <button class="btn btn-outline-primary btn-sm" type="submit">Save</button>
+                        </form>
+                                <form method="post" class="d-inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="toggle_sabha_lock">
+                                    <input type="hidden" name="tab" value="sabhas">
+                                    <input type="hidden" name="sabha_id" value="{{ s.id }}">
+                                    <button class="btn btn-sm {% if s.is_locked %}btn-outline-success{% else %}btn-outline-danger{% endif %}" type="submit">
+                                        {% if s.is_locked %}Unlock{% else %}Lock{% endif %}
+                                    </button>
+                                </form>
+                            </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+</div>
+</body>
+</html>
