@@ -1,153 +1,158 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Score Entry — {{ season.name }}</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body class="bg-light">
-<nav class="navbar navbar-dark bg-dark px-3 mb-4">
-    <a class="navbar-brand fw-bold" href="/">{{ season.name }} — Score Entry</a>
-    <div>
-        <a href="/" class="btn btn-outline-light btn-sm me-2">Leaderboard</a>
-        <a href="/manage/" class="btn btn-warning btn-sm">Manage</a>
-    </div>
-</nav>
+{% extends "tracker/base.html" %}
+{% block title %}Score Entry — {{ season.name|default:"DIVINXT 2.0" }}{% endblock %}
 
-<div class="container pb-5">
-    {% for message in messages %}
-        <div class="alert alert-{{ message.tags }} alert-dismissible fade show">{{ message }}</div>
-    {% endfor %}
+{% block content %}
+{% for message in messages %}
+  <div class="mb-6 px-4 py-3 rounded-xl border border-amber-300 bg-amber-50 text-maroon text-sm font-medium shadow-sm">
+    {{ message }}
+  </div>
+{% endfor %}
 
-    <form method="get" class="row g-3 mb-4 bg-white p-3 rounded shadow-sm">
-        <div class="col-md-5">
-            <label class="form-label fw-semibold">Select Sabha</label>
-            <select name="session" class="form-select" onchange="this.form.submit()">
-                {% for s in sessions %}
-                    <option value="{{ s.id }}" {% if s.id == selected_session.id %}selected{% endif %}>
-                        Sabha {{ s.week_number }} — {{ s.date|date:"d M Y" }}{% if s.is_locked %} (Locked){% endif %}
-                    </option>
-                {% endfor %}
-            </select>
-        </div>
-        <div class="col-md-5">
-            <label class="form-label fw-semibold">Select Team</label>
-            <select name="team" class="form-select" onchange="this.form.submit()">
-                {% for t in teams %}
-                    <option value="{{ t.id }}" {% if t.id == selected_team.id %}selected{% endif %}>
-                        {{ t.name }}
-                    </option>
-                {% endfor %}
-            </select>
-        </div>
-    </form>
-
-    {% if selected_session and selected_team %}
-    <form method="post" class="bg-white p-3 rounded shadow-sm">
-        {% csrf_token %}
-        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-            <div>
-                <h4 class="mb-0">{{ selected_team.name }} — Sabha {{ selected_session.week_number }}</h4>
-                <small class="text-muted">Live Total: <strong id="live-total" class="text-primary fs-5">0</strong> pts</small>
-            </div>
-            <div>
-                <button type="button" class="btn btn-outline-secondary btn-sm me-2" onclick="clearAll()">Clear All</button>
-                <button type="submit" class="btn btn-success px-4" {% if selected_session.is_locked %}disabled{% endif %}>
-                    Save Scores & Game Points
-                </button>
-            </div>
-        </div>
-
-        <!-- Game Points Section -->
-        <div class="card mb-4 border-primary">
-            <div class="card-header bg-primary text-white fw-semibold">
-                Separate Game Points (for {{ selected_team.name }})
-            </div>
-            <div class="card-body row g-3">
-                <div class="col-md-4">
-                    <label class="form-label">Game Name</label>
-                    <input type="text" name="game_name" class="form-control"
-                           value="{{ game_score.game_name|default:'Sabha Game' }}" placeholder="e.g. Quiz, Relay">
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label">Game Points</label>
-                    <input type="number" id="game-points-input" name="game_points" class="form-control"
-                           value="{{ game_score.points|default:0 }}" oninput="updateTotal()">
-                </div>
-                <div class="col-md-5">
-                    <label class="form-label">Notes (optional)</label>
-                    <input type="text" name="game_notes" class="form-control"
-                           value="{{ game_score.notes|default:'' }}" placeholder="e.g. 1st place">
-                </div>
-            </div>
-        </div>
-
-        <!-- Member Rules Matrix -->
-        <div class="table-responsive">
-            <table class="table table-bordered align-middle text-center">
-                <thead class="table-dark">
-                    <tr>
-                        <th class="text-start">Member</th>
-                        <th>Role</th>
-                        {% for rule in rules %}
-                            <th>
-                                {{ rule.name }}<br>
-                                <small class="fw-normal">({% if rule.points >= 0 %}+{% endif %}{{ rule.points }})</small><br>
-                                <button type="button" class="btn btn-outline-light btn-sm py-0 px-1 mt-1"
-                                        style="font-size: 0.7rem;" onclick="checkColumn('rule-{{ rule.id }}')">All</button>
-                            </th>
-                        {% endfor %}
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for row in matrix %}
-                    <tr>
-                        <td class="text-start fw-semibold">{{ row.member.name }}</td>
-                        <td><span class="badge bg-light text-dark border">{{ row.member.get_role_display }}</span></td>
-                        {% for state in row.rule_states %}
-                            <td>
-                                <input type="checkbox"
-                                       class="form-check-input score-cb rule-{{ state.rule.id }}"
-                                       style="width: 1.35rem; height: 1.35rem;"
-                                       data-points="{{ state.rule.points }}"
-                                       name="m_{{ row.member.id }}_r_{{ state.rule.id }}"
-                                       onchange="updateTotal()"
-                                       {% if state.checked %}checked{% endif %}>
-                            </td>
-                        {% endfor %}
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </form>
-    {% endif %}
+<div class="mb-6">
+  <h1 class="font-serif text-3xl font-bold text-maroon">Score Entry</h1>
+  <p class="text-stone text-sm mt-1">Select a Sabha and team to record attendance, rules, and game points.</p>
 </div>
 
+<!-- Selector Bar -->
+<form method="get" class="bg-white rounded-2xl border border-parchment shadow-sm p-5 mb-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+  <div>
+    <label class="block text-xs font-semibold uppercase tracking-wider text-stone mb-1.5">Select Sabha</label>
+    <select name="session" onchange="this.form.submit()"
+            class="w-full rounded-xl border border-parchment bg-ivory px-3.5 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-saffron/40 focus:border-saffron">
+      {% for s in sessions %}
+        <option value="{{ s.id }}" {% if s.id == selected_session.id %}selected{% endif %}>
+          Sabha {{ s.week_number }} — {{ s.date|date:"d M Y" }}{% if s.is_locked %} (Locked){% endif %}
+        </option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label class="block text-xs font-semibold uppercase tracking-wider text-stone mb-1.5">Select Team</label>
+    <select name="team" onchange="this.form.submit()"
+            class="w-full rounded-xl border border-parchment bg-ivory px-3.5 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-saffron/40 focus:border-saffron">
+      {% for t in teams %}
+        <option value="{{ t.id }}" {% if t.id == selected_team.id %}selected{% endif %}>
+          {{ t.name }}
+        </option>
+      {% endfor %}
+    </select>
+  </div>
+</form>
+
+{% if selected_session and selected_team %}
+<form method="post" class="bg-white rounded-2xl border border-parchment shadow-sm p-5 sm:p-6">
+  {% csrf_token %}
+
+  <!-- Sticky Action Header -->
+  <div class="flex flex-wrap items-center justify-between gap-4 pb-5 mb-6 border-b border-parchment">
+    <div>
+      <h2 class="font-serif text-2xl font-bold text-maroon">{{ selected_team.name }} — Sabha {{ selected_session.week_number }}</h2>
+      <div class="text-sm text-stone mt-0.5">
+        Live Total: <strong id="live-total" class="text-saffron-dark text-xl tabular-nums">0</strong> pts
+      </div>
+    </div>
+    <div class="flex items-center gap-2.5">
+      <button type="button" onclick="clearAll()"
+              class="px-4 py-2 rounded-xl border border-parchment bg-cream text-ink font-semibold text-sm hover:bg-amber-100/70 transition">
+        Clear All
+      </button>
+      <button type="submit" {% if selected_session.is_locked %}disabled{% endif %}
+              class="px-5 py-2 rounded-xl bg-gradient-to-r from-saffron to-saffron-dark text-white font-semibold text-sm shadow-sm hover:brightness-105 disabled:opacity-50 disabled:cursor-not-allowed transition">
+        Save Scores &amp; Game Points
+      </button>
+    </div>
+  </div>
+
+  <!-- Separate Game Points -->
+  <div class="rounded-2xl border border-amber-300/70 bg-amber-50/40 p-5 mb-6">
+    <h3 class="font-serif text-lg font-bold text-maroon mb-3">Separate Game Points (for {{ selected_team.name }})</h3>
+    <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+      <div class="md:col-span-4">
+        <label class="block text-xs font-semibold text-stone mb-1">Game Name</label>
+        <input type="text" name="game_name" value="{{ game_score.game_name|default:'Sabha Game' }}"
+               placeholder="e.g. Quiz, Relay"
+               class="w-full rounded-xl border border-parchment bg-white px-3.5 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-saffron/40 focus:border-saffron">
+      </div>
+      <div class="md:col-span-3">
+        <label class="block text-xs font-semibold text-stone mb-1">Game Points</label>
+        <input type="number" id="game-points-input" name="game_points"
+               value="{{ game_score.points|default:0 }}" oninput="updateTotal()"
+               class="w-full rounded-xl border border-parchment bg-white px-3.5 py-2 text-sm font-bold text-maroon tabular-nums focus:outline-none focus:ring-2 focus:ring-saffron/40 focus:border-saffron">
+      </div>
+      <div class="md:col-span-5">
+        <label class="block text-xs font-semibold text-stone mb-1">Notes (optional)</label>
+        <input type="text" name="game_notes" value="{{ game_score.notes|default:'' }}"
+               placeholder="e.g. 1st place"
+               class="w-full rounded-xl border border-parchment bg-white px-3.5 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-saffron/40 focus:border-saffron">
+      </div>
+    </div>
+  </div>
+
+  <!-- Member Rules Matrix -->
+  <div class="overflow-x-auto rounded-xl border border-parchment">
+    <table class="w-full text-sm text-center border-collapse">
+      <thead>
+        <tr class="bg-amber-50/90 border-b border-parchment text-maroon">
+          <th class="text-left py-3 px-4 font-semibold whitespace-nowrap">Member</th>
+          <th class="py-3 px-3 font-semibold whitespace-nowrap">Role</th>
+          {% for rule in rules %}
+            <th class="py-3 px-3 font-semibold align-top">
+              <div class="leading-tight">{{ rule.name }}</div>
+              <div class="text-xs font-medium text-stone mt-0.5">({% if rule.points >= 0 %}+{% endif %}{{ rule.points }})</div>
+              <button type="button" onclick="checkColumn('rule-{{ rule.id }}')"
+                      class="mt-1.5 px-2 py-0.5 rounded-md border border-saffron/40 bg-white text-[11px] font-semibold text-maroon hover:bg-amber-100 transition">
+                All
+              </button>
+            </th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-parchment/70 bg-white">
+        {% for row in matrix %}
+          <tr class="hover:bg-cream/50 transition">
+            <td class="text-left py-3 px-4 font-semibold text-ink whitespace-nowrap">{{ row.member.name }}</td>
+            <td class="py-3 px-3 whitespace-nowrap">
+              <span class="px-2.5 py-0.5 rounded-full bg-cream border border-parchment text-xs text-stone">
+                {{ row.member.get_role_display }}
+              </span>
+            </td>
+            {% for state in row.rule_states %}
+              <td class="py-3 px-3">
+                <input type="checkbox"
+                       class="score-cb rule-{{ state.rule.id }} w-5 h-5 rounded accent-saffron cursor-pointer"
+                       data-points="{{ state.rule.points }}"
+                       name="m_{{ row.member.id }}_r_{{ state.rule.id }}"
+                       onchange="updateTotal()"
+                       {% if state.checked %}checked{% endif %}>
+              </td>
+            {% endfor %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</form>
+{% endif %}
+
 <script>
-    function updateTotal() {
-        let total = parseInt(document.getElementById('game-points-input')?.value || 0, 10) || 0;
-        document.querySelectorAll('.score-cb:checked').forEach(cb => {
-            total += parseInt(cb.dataset.points || 0, 10);
-        });
-        const el = document.getElementById('live-total');
-        if (el) el.textContent = total;
-    }
-
-    function checkColumn(cls) {
-        const boxes = document.querySelectorAll('.' + cls);
-        const allChecked = Array.from(boxes).every(b => b.checked);
-        boxes.forEach(b => b.checked = !allChecked);
-        updateTotal();
-    }
-
-    function clearAll() {
-        document.querySelectorAll('.score-cb').forEach(b => b.checked = false);
-        updateTotal();
-    }
-
+  function updateTotal() {
+    let total = parseInt(document.getElementById('game-points-input')?.value || 0, 10) || 0;
+    document.querySelectorAll('.score-cb:checked').forEach(cb => {
+      total += parseInt(cb.dataset.points || 0, 10);
+    });
+    const el = document.getElementById('live-total');
+    if (el) el.textContent = total;
+  }
+  function checkColumn(cls) {
+    const boxes = document.querySelectorAll('.' + cls);
+    const allChecked = Array.from(boxes).every(b => b.checked);
+    boxes.forEach(b => b.checked = !allChecked);
     updateTotal();
+  }
+  function clearAll() {
+    document.querySelectorAll('.score-cb').forEach(b => b.checked = false);
+    updateTotal();
+  }
+  updateTotal();
 </script>
-</body>
-</html>
+{% endblock %}

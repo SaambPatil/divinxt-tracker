@@ -1,105 +1,97 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sabha {{ session.week_number }} — Details</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body class="bg-light">
-<nav class="navbar navbar-dark bg-dark px-3 mb-4">
-    <a class="navbar-brand fw-bold" href="/">← Back to Leaderboard</a>
-    <div>
-        <a href="/score-entry/?session={{ session.id }}" class="btn btn-success btn-sm">Edit This Sabha</a>
-    </div>
-</nav>
+{% extends "tracker/base.html" %}
+{% block title %}Sabha {{ session.week_number }} — Details{% endblock %}
 
-<div class="container pb-5">
-    <div class="mb-4">
-        <h2 class="fw-bold mb-1">
-            Sabha {{ session.week_number }}{% if session.title %} — {{ session.title }}{% endif %}
-        </h2>
-        <p class="text-muted mb-0">Date: {{ session.date|date:"l, d M Y" }}</p>
-    </div>
-
-    <!-- Points System Used -->
-    <div class="card shadow-sm mb-4">
-        <div class="card-header bg-dark text-white fw-semibold">
-            Points System for Sabha {{ session.week_number }}
-        </div>
-        <div class="card-body">
-            {% if rule_snapshots %}
-                <div class="d-flex flex-wrap gap-2">
-                    {% for r in rule_snapshots %}
-                        <span class="badge bg-primary fs-6">
-                            {{ r.rule_name_snapshot }}: {% if r.points_snapshot >= 0 %}+{% endif %}{{ r.points_snapshot }}
-                        </span>
-                    {% endfor %}
-                    <span class="badge bg-success fs-6">Separate Game Points (per team)</span>
-                </div>
-            {% else %}
-                <p class="text-muted mb-2">No scores recorded yet. Current active rules:</p>
-                <div class="d-flex flex-wrap gap-2">
-                    {% for r in active_rules %}
-                        <span class="badge bg-secondary fs-6">
-                            {{ r.name }}: {% if r.points >= 0 %}+{% endif %}{{ r.points }}
-                        </span>
-                    {% endfor %}
-                </div>
-            {% endif %}
-        </div>
-    </div>
-
-    <!-- Team-by-Team Breakdown -->
-    <div class="row g-4">
-        {% for tb in team_breakdowns %}
-        <div class="col-md-6">
-            <div class="card shadow-sm h-100">
-                <div class="card-header d-flex justify-content-between align-items-center bg-white">
-                    <h5 class="mb-0 fw-bold">{{ tb.team.name }}</h5>
-                    <span class="badge bg-primary fs-6">Total: {{ tb.grand_total }}</span>
-                </div>
-                <div class="card-body">
-                    <div class="d-flex justify-content-between mb-3 p-2 bg-light rounded">
-                        <span>Rules/Attendance: <strong>{{ tb.rule_total }}</strong></span>
-                        <span>
-                            Game ({{ tb.game.game_name|default:"—" }}): <strong>{{ tb.game_pts }}</strong>
-                        </span>
-                    </div>
-
-                    {% if tb.member_rows %}
-                    <table class="table table-sm table-bordered mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Member</th>
-                                <th>Points Awarded</th>
-                                <th class="text-end">Subtotal</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for m in tb.member_rows %}
-                            <tr>
-                                <td>{{ m.member.name }}</td>
-                                <td>
-                                    {% for e in m.rules %}
-                                        <span class="badge bg-light text-dark border me-1">
-                                            {{ e.rule_name_snapshot }} ({% if e.points_snapshot >= 0 %}+{% endif %}{{ e.points_snapshot }})
-                                        </span>
-                                    {% endfor %}
-                                </td>
-                                <td class="text-end fw-semibold">{{ m.subtotal }}</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                    {% else %}
-                    <p class="text-muted mb-0">No attendance recorded for {{ tb.team.name }} yet.</p>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-        {% endfor %}
-    </div>
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+  <div>
+    <a href="{% url 'leaderboard' %}" class="text-xs font-semibold text-saffron-dark hover:text-maroon transition">&larr; Back to Leaderboard</a>
+    <h1 class="font-serif text-3xl font-bold text-maroon mt-1">
+      Sabha {{ session.week_number }}{% if session.title %} — {{ session.title }}{% endif %}
+    </h1>
+    <p class="text-stone text-sm mt-0.5">{{ session.date|date:"l, d M Y" }}</p>
+  </div>
+  <a href="/score-entry/?session={{ session.id }}"
+     class="px-4 py-2 rounded-xl bg-gradient-to-r from-saffron to-saffron-dark text-white font-semibold text-sm shadow-sm hover:brightness-105 transition">
+    Edit This Sabha
+  </a>
 </div>
-</body>
-</html>
+
+<!-- Points System Card -->
+<div class="bg-white rounded-2xl border border-parchment shadow-sm p-5 mb-8">
+  <h2 class="font-serif text-lg font-bold text-maroon mb-3">Points System for Sabha {{ session.week_number }}</h2>
+  {% if rule_snapshots %}
+    <div class="flex flex-wrap gap-2">
+      {% for r in rule_snapshots %}
+        <span class="px-3 py-1 rounded-full bg-cream border border-parchment text-ink text-xs font-semibold">
+          {{ r.rule_name_snapshot }}: <span class="text-saffron-dark">{% if r.points_snapshot >= 0 %}+{% endif %}{{ r.points_snapshot }}</span>
+        </span>
+      {% endfor %}
+      <span class="px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-maroon text-xs font-semibold">
+        Separate Game Points (per team)
+      </span>
+    </div>
+  {% else %}
+    <p class="text-stone text-xs mb-2.5">No scores recorded yet. Current active rules:</p>
+    <div class="flex flex-wrap gap-2">
+      {% for r in active_rules %}
+        <span class="px-3 py-1 rounded-full bg-cream border border-parchment text-ink text-xs font-semibold">
+          {{ r.name }}: <span class="text-saffron-dark">{% if r.points >= 0 %}+{% endif %}{{ r.points }}</span>
+        </span>
+      {% endfor %}
+    </div>
+  {% endif %}
+</div>
+
+<!-- Team-by-Team Breakdown -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+  {% for tb in team_breakdowns %}
+    <div class="bg-white rounded-2xl border border-parchment shadow-sm overflow-hidden flex flex-col">
+      <div class="flex items-center justify-between px-5 py-4 bg-amber-50/70 border-b border-parchment">
+        <h3 class="font-serif text-xl font-bold text-maroon">{{ tb.team.name }}</h3>
+        <span class="px-3.5 py-1 rounded-full bg-maroon text-white text-sm font-bold tabular-nums">
+          Total: {{ tb.grand_total }}
+        </span>
+      </div>
+      <div class="p-5 flex-1">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-cream text-xs text-stone mb-4">
+          <span>Rules/Attendance: <strong class="text-ink tabular-nums">{{ tb.rule_total }}</strong></span>
+          <span>Game ({{ tb.game.game_name|default:"—" }}): <strong class="text-saffron-dark tabular-nums">{{ tb.game_pts }}</strong></span>
+        </div>
+
+        {% if tb.member_rows %}
+          <div class="overflow-x-auto rounded-xl border border-parchment/80">
+            <table class="w-full text-xs sm:text-sm border-collapse">
+              <thead>
+                <tr class="bg-ivory border-b border-parchment text-stone">
+                  <th class="text-left py-2 px-3 font-semibold">Member</th>
+                  <th class="text-left py-2 px-3 font-semibold">Points Awarded</th>
+                  <th class="text-right py-2 px-3 font-semibold">Subtotal</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-parchment/60">
+                {% for m in tb.member_rows %}
+                  <tr>
+                    <td class="py-2.5 px-3 font-semibold text-ink whitespace-nowrap">{{ m.member.name }}</td>
+                    <td class="py-2.5 px-3">
+                      <div class="flex flex-wrap gap-1">
+                        {% for e in m.rules %}
+                          <span class="px-2 py-0.5 rounded-md bg-cream border border-parchment text-[11px] text-ink">
+                            {{ e.rule_name_snapshot }} ({% if e.points_snapshot >= 0 %}+{% endif %}{{ e.points_snapshot }})
+                          </span>
+                        {% endfor %}
+                      </div>
+                    </td>
+                    <td class="py-2.5 px-3 text-right font-bold text-maroon tabular-nums">{{ m.subtotal }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-stone text-sm">No attendance recorded for {{ tb.team.name }} yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

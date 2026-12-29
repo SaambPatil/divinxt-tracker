@@ -1,0 +1,98 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}DIVINXT 2.0 — Leaderboard{% endblock %}</title>
+
+  <!-- Google Fonts: Elegant Serif for headings + Clean Sans for numbers & UI -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS (CDN - zero build step) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ivory: '#FDFBF7',
+            cream: '#F8F3EA',
+            parchment: '#EAE0D0',
+            maroon: '#7F1D1D',
+            'maroon-dark': '#5C1414',
+            saffron: '#D97706',
+            'saffron-dark': '#B45309',
+            marigold: '#F59E0B',
+            ink: '#292524',
+            stone: '#78716C',
+          },
+          fontFamily: {
+            serif: ['Lora', 'Georgia', 'serif'],
+            sans: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #FDFBF7;
+      background-image:
+        radial-gradient(at 0% 0%, rgba(245, 158, 11, 0.08) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(127, 29, 29, 0.05) 0px, transparent 50%);
+      color: #292524;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Decorative Saffron-to-Gold Top Accent Strip -->
+  <div class="h-1.5 w-full bg-gradient-to-r from-maroon via-saffron to-marigold"></div>
+
+  <!-- Navbar -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-parchment shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <!-- Brand -->
+      <a href="{% url 'leaderboard' %}" class="flex items-center gap-3 group">
+        <img src="{% static 'tracker/hariprabodham_logo.png' %}"
+             alt="Hariprabodham Logo"
+             class="w-10 h-10 rounded-full object-contain bg-white border border-parchment p-0.5 shadow-sm group-hover:scale-105 transition" />
+        <div class="leading-tight">
+          <div class="font-serif font-bold text-lg sm:text-xl text-maroon tracking-tight">DIVINXT 2.0</div>
+          <div class="text-[11px] uppercase tracking-widest text-stone hidden sm:block">Weekly Sabha Leaderboard</div>
+        </div>
+      </a>
+
+      <!-- Actions -->
+      <nav class="flex items-center gap-2 sm:gap-3">
+        <a href="{% url 'manage' %}"
+           class="px-3.5 sm:px-4 py-2 rounded-xl border border-saffron/40 bg-amber-50/70 text-maroon font-semibold text-sm hover:bg-amber-100/80 hover:border-saffron transition">
+          Manage
+        </a>
+        <a href="{% url 'score_entry' %}"
+           class="px-3.5 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-saffron to-saffron-dark text-white font-semibold text-sm shadow-sm hover:shadow-md hover:brightness-105 transition">
+          Enter Scores
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10">
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-parchment bg-white/60 mt-auto">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-5 text-center text-xs text-stone">
+      DIVINXT 2.0 &bull; Unity &bull; Discipline &bull; Devotion
+    </div>
+  </footer>
+
+</body>
+</html>
