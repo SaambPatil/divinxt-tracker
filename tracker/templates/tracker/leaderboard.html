@@ -1,108 +1,129 @@
-{% extends "tracker/base.html" %}
+{% extends 'tracker/base.html' %}
+{% load static %}
+
 {% block title %}{{ season.name|default:"DIVINXT 2.0" }} — Leaderboard{% endblock %}
 
 {% block content %}
-{% for message in messages %}
-  <div class="mb-6 px-4 py-3 rounded-xl border border-amber-300 bg-amber-50 text-maroon text-sm font-medium shadow-sm">
-    {{ message }}
+{% if not season %}
+  <div class="bg-white rounded-2xl border border-parchment p-10 text-center shadow-sm">
+    <h1 class="font-serif font-bold text-2xl text-maroon mb-2">No Active Season</h1>
+    <p class="text-stone text-sm mb-6">Create a season in Django Admin or Manage to get started.</p>
+    <a href="{% url 'manage' %}"
+       class="inline-flex items-center px-5 py-2.5 rounded-xl bg-gradient-to-r from-saffron to-saffron-dark text-white font-semibold text-sm shadow-sm hover:brightness-105 transition">
+      Go to Manage
+    </a>
   </div>
-{% endfor %}
+{% else %}
 
-<!-- Hero Header -->
-<div class="text-center mb-10">
-  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100/80 border border-amber-300/70 text-maroon text-xs font-semibold uppercase tracking-widest mb-3">
-    {{ season.name|default:"DIVINXT 2.0" }}
-  </span>
-  <h1 class="font-serif text-3xl sm:text-4xl font-bold text-maroon tracking-tight">Overall Standings</h1>
-  <p class="text-stone text-sm mt-1.5">Live cumulative scores across Rules, Attendance &amp; Sabha Games</p>
-</div>
+  <!-- Hero Section with DIVINXT 2.0 Logo -->
+  <section class="flex flex-col items-center text-center mb-8 sm:mb-10">
+    <img src="{% static 'tracker/divinxt_hero_logo.jpg' %}"
+         alt="DIVINXT 2.0 Logo"
+         class="w-44 sm:w-56 h-auto object-contain mix-blend-multiply mb-3" />
+    <h1 class="font-serif font-bold text-3xl sm:text-4xl text-maroon tracking-tight">
+      Overall Standings
+    </h1>
+    <p class="text-sm sm:text-base text-stone mt-1">
+      Live cumulative scores across Rules, Attendance &amp; Sabha Games
+    </p>
+  </section>
 
-<!-- Team Cards -->
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-12">
-  {% for item in team_totals %}
-    <div class="relative rounded-2xl p-6 text-center transition hover:-translate-y-0.5 hover:shadow-md
-      {% if forloop.first %}
-        bg-gradient-to-b from-amber-50 to-white border-2 border-marigold shadow-md
-      {% else %}
-        bg-white border border-parchment shadow-sm
-      {% endif %}">
-      <!-- Rank Badge -->
-      <!-- Rank Badge -->
-      <div class="inline-flex items-center justify-center px-3 py-1 rounded-full text-xs font-bold mb-3
-        {% if forloop.counter == 1 %}
-          bg-gradient-to-r from-amber-500 to-saffron text-white shadow-sm
+  <!-- Overall Team Cards -->
+  <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 mb-10 sm:mb-12">
+    {% for item in team_totals %}
+      <div class="bg-white rounded-2xl p-6 text-center transition
+        {% if forloop.first %}
+          border-2 border-marigold shadow-md ring-4 ring-amber-100/60
         {% else %}
-          bg-cream text-stone border border-parchment
+          border border-parchment shadow-sm hover:shadow-md
         {% endif %}">
-        #{{ forloop.counter }}{% if forloop.first %} &bull; Leader{% endif %}
+
+        <!-- Rank Badge (#1 highlighted, #2-#4 unified) -->
+        <div class="inline-flex items-center justify-center px-3 py-1 rounded-full text-xs font-bold mb-3
+          {% if forloop.first %}
+            bg-gradient-to-r from-amber-500 to-saffron text-white shadow-sm
+          {% else %}
+            bg-cream text-stone border border-parchment
+          {% endif %}">
+          #{{ forloop.counter }}{% if forloop.first %} &bull; Leader{% endif %}
+        </div>
+
+        <h2 class="font-serif font-bold text-lg text-ink truncate">{{ item.team.name }}</h2>
+
+        <div class="text-4xl font-extrabold text-maroon tabular-nums my-2">
+          {{ item.total }}
+        </div>
+
+        <div class="flex items-center justify-center gap-3 text-xs text-stone border-t border-parchment/70 pt-3 mt-3">
+          <span>Rules: <strong class="text-ink tabular-nums">{{ item.rule_pts }}</strong></span>
+          <span class="text-parchment">|</span>
+          <span>Game: <strong class="text-ink tabular-nums">{{ item.game_pts }}</strong></span>
+        </div>
       </div>
-
-      <h2 class="font-serif text-xl font-bold text-ink mb-2">{{ item.team.name }}</h2>
-
-      <div class="text-4xl sm:text-5xl font-extrabold tabular-nums tracking-tight
-        {% if forloop.first %}text-saffron-dark{% else %}text-maroon{% endif %} mb-3">
-        {{ item.total }}
+    {% empty %}
+      <div class="col-span-full bg-white rounded-2xl border border-parchment p-8 text-center text-stone">
+        No teams added yet. Go to <a href="{% url 'manage' %}" class="text-saffron font-semibold underline">Manage</a> to add teams.
       </div>
+    {% endfor %}
+  </section>
 
-      <div class="flex items-center justify-center gap-2 text-xs text-stone pt-3 border-t border-parchment/80">
-        <span class="px-2 py-0.5 rounded-md bg-cream font-medium">Rules: <strong class="text-ink">{{ item.rule_pts }}</strong></span>
-        <span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-900 font-medium">Game: <strong>{{ item.game_pts }}</strong></span>
+  <!-- Weekly Sabha Breakdown Table -->
+  <section>
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-4">
+      <div>
+        <h2 class="font-serif font-bold text-2xl text-maroon">Weekly Sabha Breakdown</h2>
+        <p class="text-sm text-stone">Click any Sabha to view its full points system &amp; member details</p>
       </div>
     </div>
-  {% empty %}
-    <div class="col-span-full text-center py-10 bg-white rounded-2xl border border-parchment text-stone">
-      No teams found yet.
-    </div>
-  {% endfor %}
-</div>
 
-<!-- Weekly Breakdown Header -->
-<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-4">
-  <div>
-    <h2 class="font-serif text-2xl font-bold text-maroon">Weekly Sabha Breakdown</h2>
-    <p class="text-stone text-xs sm:text-sm">Click any Sabha to view its full points system &amp; member details</p>
-  </div>
-</div>
-
-<!-- Table Card -->
-<div class="bg-white rounded-2xl border border-parchment shadow-sm overflow-hidden">
-  <div class="overflow-x-auto">
-    <table class="w-full text-sm text-center border-collapse">
-      <thead>
-        <tr class="bg-amber-50/90 border-b border-parchment text-maroon">
-          <th class="text-left py-3.5 px-5 font-semibold whitespace-nowrap">Sabha</th>
-          <th class="py-3.5 px-4 font-semibold whitespace-nowrap">Date</th>
-          {% for team in teams %}
-            <th class="py-3.5 px-4 font-semibold whitespace-nowrap">{{ team.name }}</th>
-          {% endfor %}
-        </tr>
-      </thead>
-      <tbody class="divide-y divide-parchment/70">
-        {% for row in weekly_rows %}
-          <tr class="hover:bg-cream/60 transition">
-            <td class="text-left py-3.5 px-5 font-semibold whitespace-nowrap">
-              <a href="{% url 'sabha_detail' row.session.id %}"
-                 class="text-maroon hover:text-saffron transition underline-offset-2 hover:underline">
-                Sabha {{ row.session.week_number }}{% if row.session.title %} — {{ row.session.title }}{% endif %}
-              </a>
-            </td>
-            <td class="py-3.5 px-4 text-stone whitespace-nowrap">{{ row.session.date|date:"d M Y" }}</td>
-            {% for s in row.scores %}
-              <td class="py-3.5 px-4 tabular-nums">
-                <div class="font-bold text-ink text-base">{{ s.total }}</div>
-                {% if s.game_pts %}
-                  <div class="text-[11px] text-stone">({{ s.rule_pts }} + {{ s.game_pts }}G)</div>
-                {% endif %}
-              </td>
+    <div class="bg-white rounded-2xl border border-parchment shadow-sm overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-cream/80 border-b border-parchment text-xs uppercase tracking-wider text-stone">
+              <th class="py-3.5 px-4 sm:px-6 font-bold">Sabha</th>
+              <th class="py-3.5 px-4 sm:px-6 font-bold">Date</th>
+              {% for team in teams %}
+                <th class="py-3.5 px-4 sm:px-6 font-bold text-center text-maroon">{{ team.name }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-parchment/70 text-sm">
+            {% for row in weekly_rows %}
+              <tr onclick="window.location='{% url 'sabha_detail' row.session.id %}'"
+                  class="hover:bg-amber-50/50 cursor-pointer transition">
+                <td class="py-4 px-4 sm:px-6 font-semibold text-maroon whitespace-nowrap">
+                  <a href="{% url 'sabha_detail' row.session.id %}" class="hover:underline">
+                    Sabha {{ row.session.week_number }}
+                  </a>
+                  {% if row.session.title %}
+                    <div class="text-xs font-normal text-stone">{{ row.session.title }}</div>
+                  {% endif %}
+                </td>
+                <td class="py-4 px-4 sm:px-6 text-stone whitespace-nowrap tabular-nums">
+                  {{ row.session.date|date:"d M Y" }}
+                </td>
+                {% for s in row.scores %}
+                  <td class="py-4 px-4 sm:px-6 text-center tabular-nums">
+                    <div class="font-bold text-ink text-base">{{ s.total }}</div>
+                    {% if s.game_pts or s.rule_pts %}
+                      <div class="text-[11px] text-stone">R: {{ s.rule_pts }} &bull; G: {{ s.game_pts }}</div>
+                    {% endif %}
+                  </td>
+                {% endfor %}
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="10" class="py-10 text-center text-stone">
+                  No Sabhas recorded yet. Click <a href="{% url 'add_sabha' %}" class="text-saffron font-semibold underline">Add Sabha</a> or go to <a href="{% url 'manage' %}?tab=sabhas" class="text-saffron font-semibold underline">Manage → Sabhas</a> to create Sabha 1.
+                </td>
+              </tr>
             {% endfor %}
-          </tr>
-        {% empty %}
-          <tr>
-            <td colspan="10" class="py-8 text-stone">No Sabhas scheduled yet.</td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</div>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+{% endif %}
 {% endblock %}
