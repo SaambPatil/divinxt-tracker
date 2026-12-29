@@ -1,49 +1,67 @@
+from collections import defaultdict
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Sum, Max
+from django.http import HttpResponse
 from django.shortcuts import render, get_object_or_404, redirect
 from .models import Season, Team, Member, ScoringRule, SabhaSession, ScoreEntry, GameScore
-from django.http import HttpResponse
+
 
 def healthz(request):
     return HttpResponse("", status=200)
 
-def leaderboard(request):
-    seasons = Season.objects.all().order_by('-created_at')
-    season = seasons.filter(is_active=True).first() or seasons.first()
 
+def leaderboard(request):
+    season = Season.objects.filter(is_active=True).order_by('-created_at').first() or Season.objects.order_by('-created_at').first()
     if not season:
         return render(request, 'tracker/leaderboard.html', {'season': None})
 
-    teams = Team.objects.filter(season=season).order_by('name')
-    sessions = SabhaSession.objects.filter(season=season).order_by('week_number')
+    teams = list(Team.objects.filter(season=season).order_by('name'))
+    sessions = list(SabhaSession.objects.filter(season=season).order_by('week_number'))
+
+    # 1 query for ALL rule scores across the entire season (grouped by session + team)
+    rule_sums = (
+        ScoreEntry.objects.filter(session__season=season)
+        .values('session_id', 'team_id')
+        .annotate(total=Sum('points_snapshot'))
+    )
+    rule_by_cell = {(r['session_id'], r['team_id']): (r['total'] or 0) for r in rule_sums}
+
+    # 1 query for ALL game scores across the entire season (grouped by session + team)
+    game_sums = (
+        GameScore.objects.filter(session__season=season)
+        .values('session_id', 'team_id')
+        .annotate(total=Sum('points'))
+    )
+    game_by_cell = {(g['session_id'], g['team_id']): (g['total'] or 0) for g in game_sums}
+
+    # Compute overall totals in Python memory (0 extra queries)
+    team_rule_totals = defaultdict(int)
+    team_game_totals = defaultdict(int)
+    for (s_id, t_id), pts in rule_by_cell.items():
+        team_rule_totals[t_id] += pts
+    for (s_id, t_id), pts in game_by_cell.items():
+        team_game_totals[t_id] += pts
 
     team_totals = []
     for team in teams:
-        rule_pts = ScoreEntry.objects.filter(
-            session__season=season, team=team
-        ).aggregate(total=Sum('points_snapshot'))['total'] or 0
-        game_pts = GameScore.objects.filter(
-            session__season=season, team=team
-        ).aggregate(total=Sum('points'))['total'] or 0
+        r_pts = team_rule_totals[team.id]
+        g_pts = team_game_totals[team.id]
         team_totals.append({
             'team': team,
-            'rule_pts': rule_pts,
-            'game_pts': game_pts,
-            'total': rule_pts + game_pts,
+            'rule_pts': r_pts,
+            'game_pts': g_pts,
+            'total': r_pts + g_pts,
         })
     team_totals.sort(key=lambda x: x['total'], reverse=True)
 
+    # Build weekly rows in Python memory (0 extra queries)
     weekly_rows = []
     for session in sessions:
         scores = []
         for team in teams:
-            r_pts = ScoreEntry.objects.filter(
-                session=session, team=team
-            ).aggregate(total=Sum('points_snapshot'))['total'] or 0
-            g_pts = GameScore.objects.filter(
-                session=session, team=team
-            ).aggregate(total=Sum('points'))['total'] or 0
+            r_pts = rule_by_cell.get((session.id, team.id), 0)
+            g_pts = game_by_cell.get((session.id, team.id), 0)
             scores.append({
                 'rule_pts': r_pts,
                 'game_pts': g_pts,
@@ -63,21 +81,47 @@ def leaderboard(request):
 
 
 def sabha_detail(request, sabha_id):
-    session = get_object_or_404(SabhaSession, id=sabha_id)
-    teams = Team.objects.filter(season=session.season).order_by('name')
+    session = get_object_or_404(SabhaSession.objects.select_related('season'), id=sabha_id)
+    teams = list(Team.objects.filter(season=session.season).order_by('name'))
 
-    entries = ScoreEntry.objects.filter(session=session)
-    rule_snapshots = (
-        entries.values('rule_name_snapshot', 'points_snapshot')
-        .distinct()
-        .order_by('rule_name_snapshot')
+    # 1 query for all entries in this Sabha (including member details)
+    entries = list(
+        ScoreEntry.objects.filter(session=session)
+        .select_related('member')
     )
-    active_rules = ScoringRule.objects.filter(season=session.season, is_active=True).order_by('order', 'id')
+
+    # Compute unique rule snapshots in Python (0 extra queries)
+    seen_rules = set()
+    rule_snapshots = []
+    for e in entries:
+        key = (e.rule_name_snapshot, e.points_snapshot)
+        if key not in seen_rules:
+            seen_rules.add(key)
+            rule_snapshots.append({
+                'rule_name_snapshot': e.rule_name_snapshot,
+                'points_snapshot': e.points_snapshot,
+            })
+    rule_snapshots.sort(key=lambda x: x['rule_name_snapshot'])
+
+    active_rules = (
+        list(ScoringRule.objects.filter(season=session.season, is_active=True).order_by('order', 'id'))
+        if not rule_snapshots else []
+    )
+
+    # 1 query for all game scores in this Sabha
+    games_by_team = {
+        g.team_id: g for g in GameScore.objects.filter(session=session)
+    }
+
+    # Group entries by team in memory
+    entries_by_team = defaultdict(list)
+    for e in entries:
+        entries_by_team[e.team_id].append(e)
 
     team_breakdowns = []
     for team in teams:
-        t_entries = entries.filter(team=team).select_related('member')
-        game_obj = GameScore.objects.filter(session=session, team=team).first()
+        t_entries = entries_by_team[team.id]
+        game_obj = games_by_team.get(team.id)
         game_pts = game_obj.points if game_obj else 0
 
         member_map = {}
@@ -151,17 +195,27 @@ def score_entry(request):
         messages.error(request, "No active season found. Create one in Manage.")
         return redirect('leaderboard')
 
-    sessions = SabhaSession.objects.filter(season=season).order_by('week_number')
-    teams = Team.objects.filter(season=season).order_by('name')
-    rules = ScoringRule.objects.filter(season=season, is_active=True).order_by('order', 'id')
+    sessions = list(SabhaSession.objects.filter(season=season).order_by('week_number'))
+    teams = list(Team.objects.filter(season=season).order_by('name'))
+    rules = list(ScoringRule.objects.filter(season=season, is_active=True).order_by('order', 'id'))
 
-    selected_session_id = request.GET.get('session') or (sessions.first().id if sessions.exists() else None)
-    selected_team_id = request.GET.get('team') or (teams.first().id if teams.exists() else None)
+    selected_session_id = request.GET.get('session')
+    if selected_session_id:
+        selected_session = next((s for s in sessions if str(s.id) == str(selected_session_id)), None)
+        if not selected_session:
+            selected_session = get_object_or_404(SabhaSession, id=selected_session_id)
+    else:
+        selected_session = sessions[0] if sessions else None
 
-    selected_session = get_object_or_404(SabhaSession, id=selected_session_id) if selected_session_id else None
-    selected_team = get_object_or_404(Team, id=selected_team_id) if selected_team_id else None
+    selected_team_id = request.GET.get('team')
+    if selected_team_id:
+        selected_team = next((t for t in teams if str(t.id) == str(selected_team_id)), None)
+        if not selected_team:
+            selected_team = get_object_or_404(Team, id=selected_team_id)
+    else:
+        selected_team = teams[0] if teams else None
 
-    members = Member.objects.filter(team=selected_team, is_active=True).order_by('role', 'name') if selected_team else []
+    members = list(Member.objects.filter(team=selected_team, is_active=True).order_by('role', 'name')) if selected_team else []
 
     if request.method == 'POST' and selected_session and selected_team:
         if selected_session.is_locked:
@@ -207,8 +261,10 @@ def score_entry(request):
     existing = set()
     game_score = None
     if selected_session and selected_team:
-        for entry in ScoreEntry.objects.filter(session=selected_session, team=selected_team):
-            existing.add((entry.member_id, entry.rule_name_snapshot))
+        for m_id, r_name in ScoreEntry.objects.filter(
+            session=selected_session, team=selected_team
+        ).values_list('member_id', 'rule_name_snapshot'):
+            existing.add((m_id, r_name))
         game_score = GameScore.objects.filter(session=selected_session, team=selected_team).first()
 
     matrix = []
@@ -235,8 +291,7 @@ def score_entry(request):
 
 @login_required
 def manage(request):
-    seasons = Season.objects.all().order_by('-created_at')
-    season = seasons.filter(is_active=True).first() or seasons.first()
+    season = Season.objects.filter(is_active=True).order_by('-created_at').first() or Season.objects.order_by('-created_at').first()
 
     if request.method == 'POST' and season:
         action = request.POST.get('action')
@@ -345,11 +400,19 @@ def manage(request):
         tab = request.POST.get('tab', 'teams')
         return redirect(f"/manage/?tab={tab}")
 
-    teams = Team.objects.filter(season=season).order_by('name') if season else []
-    members = Member.objects.filter(team__season=season).select_related('team').order_by('-is_active', 'team__name', 'role', 'name') if season else []
-    rules = ScoringRule.objects.filter(season=season).order_by('order', 'id') if season else []
-    sabhas = SabhaSession.objects.filter(season=season).order_by('week_number') if season else []
-    last_week = sabhas.aggregate(m=Max('week_number'))['m'] if sabhas else 0
+    active_tab = request.GET.get('tab', 'teams')
+    teams, members, rules, sabhas = [], [], [], []
+    last_week = 0
+
+    if season:
+        if active_tab == 'teams':
+            teams = list(Team.objects.filter(season=season).order_by('name'))
+            members = list(Member.objects.filter(team__season=season).select_related('team').order_by('-is_active', 'team__name', 'role', 'name'))
+        elif active_tab == 'rules':
+            rules = list(ScoringRule.objects.filter(season=season).order_by('order', 'id'))
+        elif active_tab == 'sabhas':
+            sabhas = list(SabhaSession.objects.filter(season=season).order_by('week_number'))
+            last_week = max((s.week_number for s in sabhas), default=0)
 
     return render(request, 'tracker/manage.html', {
         'season': season,
@@ -357,7 +420,7 @@ def manage(request):
         'members': members,
         'rules': rules,
         'sabhas': sabhas,
-        'next_week': (last_week or 0) + 1,
-        'active_tab': request.GET.get('tab', 'teams'),
+        'next_week': last_week + 1,
+        'active_tab': active_tab,
         'role_choices': Member.ROLE_CHOICES,
     })
