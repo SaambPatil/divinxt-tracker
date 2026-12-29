@@ -3,7 +3,10 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Sum, Max
 from django.shortcuts import render, get_object_or_404, redirect
 from .models import Season, Team, Member, ScoringRule, SabhaSession, ScoreEntry, GameScore
+from django.http import HttpResponse
 
+def healthz(request):
+    return HttpResponse("", status=200)
 
 def leaderboard(request):
     seasons = Season.objects.all().order_by('-created_at')
